@@ -64,4 +64,4 @@ pip install -r requirements.txt
 [Pretrained weights for our layer-wise feature aggregation](https://drive.google.com/drive/folders/1RkJymykdaMc0La39MTe5nyEWUHMFFiJO)
 
 ## License
-- The **code** in this repository is licensed under the [MIT license](https://github.com/lz-hust/DSE-CBM/blob/main/LICENSE).
+- The **code** in this repository is licensed under the [MIT license](https://github.com/lz-hust/DSE-CBM/blob/master/LICENSE).
