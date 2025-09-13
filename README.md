@@ -12,11 +12,11 @@ conda update -n base -c defaults conda
 ```
 
 ### 2. Create and Activate Conda Environment
-Create a new Conda environment named `mamba` with Python 3.12:
+Create a new Conda environment named `dsecbm` with Python 3.12:
 
 ```bash
-conda create -n mamba python=3.12
-conda activate mamba
+conda create -n dsecbm python=3.12
+conda activate dsecbm
 ```
 
 ### 3. Set Environment Variables
