@@ -45,7 +45,7 @@ class SegmentationWrapper(Model):
         self._min_duration_off = value
 
     def forward(self, waveform: torch.Tensor, **kwargs):
-        logits, _ = self.original_model(waveform, **kwargs)
+        logits, _ = self.original_model(waveform,** kwargs)
         return logits
 
     def num_frames(self, num_samples: int, sample_rate: int = 16000) -> int:
@@ -75,7 +75,7 @@ def parse_arguments():
 def load_config(train_dir):
     config_path = os.path.join(train_dir, "config.yaml")
     if not os.path.exists(config_path):
-        raise FileNotFoundError(f"配置文件不存在: {config_path}")
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
     with open(config_path, "r") as f:
         return yaml.safe_load(f)
 
@@ -87,7 +87,7 @@ def setup_protocol(config):
             db_yaml_path = config["db_yaml_path"].get(key)
             break
     if not db_yaml_path:
-        raise ValueError(f"未找到与'{protocol_name}'匹配的数据库配置")
+        raise ValueError(f"No database configuration matching '{protocol_name}' found")
     registry.load_database(db_yaml_path)
     return registry.get_protocol(protocol_name, preprocessors={"audio": FileFinder()})
 
@@ -145,10 +145,10 @@ def preprocess_audio(audio_path, target_sample_rate=16000):
         if waveform.ndim > 1 and waveform.shape[0] > 1:
             waveform = waveform.mean(dim=0, keepdim=True)
         if waveform.shape[1] < target_sample_rate:
-            raise ValueError(f"音频过短（{waveform.shape[1]/target_sample_rate:.2f}秒）")
+            raise ValueError(f"Audio too short ({waveform.shape[1]/target_sample_rate:.2f} seconds)")
         return waveform, target_sample_rate
     except Exception as e:
-        raise RuntimeError(f"预处理音频{audio_path}失败: {e}")
+        raise RuntimeError(f"Failed to preprocess audio {audio_path}: {e}")
 
 def run_inference_for_optimization(params, train_dir, protocol, device_id, ckpt_path, test_dir):
     min_cluster_size, threshold = params
@@ -181,7 +181,7 @@ def run_inference_for_optimization(params, train_dir, protocol, device_id, ckpt_
 
         rttm_dir = os.path.join(save_dir, "rttm")
         os.makedirs(rttm_dir, exist_ok=True)
-        # 确保保存的 YAML 使用 Python 原生类型
+        # Ensure saved YAML uses Python native types
         pipeline_params_for_yaml = {
             "clustering": {
                 "method": pipeline_params["clustering"]["method"],
@@ -210,7 +210,7 @@ def run_inference_for_optimization(params, train_dir, protocol, device_id, ckpt_
                 metric(reference, hypothesis, uem=uem)
             except Exception as e:
                 with open(error_log, "a") as f:
-                    f.write(f"文件 {file['uri']} 处理失败: {str(e)}\n")
+                    f.write(f"Failed to process file {file['uri']}: {str(e)}\n")
                 continue
 
         report = metric.report(display=False)
@@ -232,18 +232,18 @@ def run_inference_for_optimization(params, train_dir, protocol, device_id, ckpt_
                     continue
                 break
             else:
-                raise KeyError("无法从 report 中提取 DER 值，请检查 report 结构")
+                raise KeyError("Failed to extract DER value from report, please check report structure")
 
         result_path = os.path.join(save_dir, "result.txt")
         with open(result_path, "w") as f:
             f.write(tabulate(report, headers="keys", tablefmt="grid", showindex=True))
-        print(f"参数组合: min_cluster_size={min_cluster_size}, threshold={threshold:.6f}, DER: {der:.5f}%")
+        print(f"Parameter combination: min_cluster_size={min_cluster_size}, threshold={threshold:.6f}, DER: {der:.5f}%")
         return der
 
     except Exception as e:
-        print(f"处理参数组合 min_cluster_size={min_cluster_size}, threshold={threshold:.6f} 时发生错误: {e}")
+        print(f"Error occurred while processing parameter combination min_cluster_size={min_cluster_size}, threshold={threshold:.6f}: {e}")
         with open(os.path.join(test_dir, "global_errors.log"), "a") as f:
-            f.write(f"参数组合 min_cluster_size={min_cluster_size}, threshold={threshold:.6f} 处理失败: {str(e)}\n")
+            f.write(f"Parameter combination min_cluster_size={min_cluster_size}, threshold={threshold:.6f} failed to process: {str(e)}\n")
         return float('inf') 
 
 def main():
@@ -273,14 +273,14 @@ def main():
     checkpoints_dir = os.path.join(train_dir, "checkpoints")
     ckpt_files = [f for f in os.listdir(checkpoints_dir) if f.endswith(".ckpt")]
     if not ckpt_files:
-        raise FileNotFoundError(f"未在{checkpoints_dir}找到检查点文件")
-    print(f"找到{len(ckpt_files)}个检查点，将依次优化")
+        raise FileNotFoundError(f"No checkpoint files found in {checkpoints_dir}")
+    print(f"Found {len(ckpt_files)} checkpoints, will optimize sequentially")
 
     summary_results = []
 
     for ckpt_file in ckpt_files:
         ckpt_path = os.path.join(checkpoints_dir, ckpt_file)
-        print(f"\n===== 优化检查点: {ckpt_file} =====")
+        print(f"\n===== Optimizing checkpoint: {ckpt_file} =====")
 
         def objective(params):
             return run_inference_for_optimization(params, train_dir, protocol, device_id, ckpt_path, test_dir)
@@ -302,8 +302,8 @@ def main():
         result_path = os.path.join(test_dir, f"{os.path.splitext(ckpt_file)[0]}_optimization_results.yaml")
         with open(result_path, "w") as f:
             yaml.safe_dump(best_params, f, default_flow_style=False)
-        print(f"\n检查点 {ckpt_file} 优化完成，最佳参数: {best_params}")
-        print(f"优化结果保存至: {result_path}")
+        print(f"\nCheckpoint {ckpt_file} optimization completed, best parameters: {best_params}")
+        print(f"Optimization results saved to: {result_path}")
 
         summary_results.append({
             "checkpoint": ckpt_file,
@@ -320,9 +320,9 @@ def main():
     summary_df = summary_df.sort_values(by="best_der")  
     summary_path = os.path.join(test_dir, "summary_results.csv")
     summary_df.to_csv(summary_path, index=False)
-    print(f"\n所有检查点优化结果汇总保存至: {summary_path}")
+    print(f"\nOptimization results for all checkpoints summarized and saved to: {summary_path}")
 
-    print(f"\n所有检查点优化完成，结果汇总于: {test_dir}")
+    print(f"\nAll checkpoint optimizations completed, results summarized in: {test_dir}")
 
 if __name__ == "__main__":
     main()

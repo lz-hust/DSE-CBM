@@ -41,7 +41,7 @@ class SegmentationWrapper(Model):
         self._min_duration_off = value
 
     def forward(self, waveform: torch.Tensor, **kwargs):
-        logits, _ = self.original_model(waveform, **kwargs)
+        logits, _ = self.original_model(waveform,** kwargs)
         return logits
 
     def num_frames(self, num_samples: int, sample_rate: int = 16000) -> int:
@@ -69,7 +69,7 @@ def parse_arguments():
 def load_config(train_dir):
     config_path = os.path.join(train_dir, "config.yaml")
     if not os.path.exists(config_path):
-        raise FileNotFoundError(f"配置文件不存在: {config_path}")
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
     with open(config_path, "r") as f:
         return yaml.safe_load(f)
 
@@ -81,7 +81,7 @@ def setup_protocol(config):
             db_yaml_path = config["db_yaml_path"].get(key)
             break
     if not db_yaml_path:
-        raise ValueError(f"未找到与'{protocol_name}'匹配的数据库配置")
+        raise ValueError(f"No database configuration matching '{protocol_name}' found")
     registry.load_database(db_yaml_path)
     return registry.get_protocol(protocol_name, preprocessors={"audio": FileFinder()})
 
@@ -137,10 +137,10 @@ def preprocess_audio(audio_path, target_sample_rate=16000):
         if waveform.ndim > 1 and waveform.shape[0] > 1:
             waveform = waveform.mean(dim=0, keepdim=True)
         if waveform.shape[1] < target_sample_rate:
-            raise ValueError(f"音频过短（{waveform.shape[1]/target_sample_rate:.2f}秒）")
+            raise ValueError(f"Audio too short ({waveform.shape[1]/target_sample_rate:.2f} seconds)")
         return waveform, target_sample_rate
     except Exception as e:
-        raise RuntimeError(f"预处理音频{audio_path}失败: {e}")
+        raise RuntimeError(f"Failed to preprocess audio {audio_path}: {e}")
 
 def run_inference(train_dir, protocol, pipeline_params, device_id):
     test_dir = os.path.join(train_dir, "test")
@@ -156,22 +156,22 @@ def run_inference(train_dir, protocol, pipeline_params, device_id):
         os.makedirs(test_dir)
     
     device = f"cuda:{device_id}" if device_id is not None else "cpu"
-    print(f"使用设备: {device}")
+    print(f"Using device: {device}")
 
     metric = DiarizationErrorRate()
     checkpoints_dir = os.path.join(train_dir, "checkpoints")
     ckpt_files = [f for f in os.listdir(checkpoints_dir) if f.endswith(".ckpt")]
     if not ckpt_files:
-        raise FileNotFoundError(f"未在{checkpoints_dir}找到检查点文件")
-    print(f"找到{len(ckpt_files)}个检查点，将依次测试")
+        raise FileNotFoundError(f"No checkpoint files found in {checkpoints_dir}")
+    print(f"Found {len(ckpt_files)} checkpoints, will test them sequentially")
 
     for ckpt_file in ckpt_files:
         ckpt_path = os.path.join(checkpoints_dir, ckpt_file)
         ckpt_name = os.path.splitext(ckpt_file)[0]
         save_dir = os.path.join(test_dir, ckpt_name[:12])
         os.makedirs(save_dir, exist_ok=True)
-        print(f"\n===== 测试检查点: {ckpt_file} =====")
-        print(f"当前参数: min_cluster_size={pipeline_params['clustering']['min_cluster_size']}, threshold={pipeline_params['clustering']['threshold']}")
+        print(f"\n===== Testing checkpoint: {ckpt_file} =====")
+        print(f"Current parameters: min_cluster_size={pipeline_params['clustering']['min_cluster_size']}, threshold={pipeline_params['clustering']['threshold']}")
 
         try:
             current_model = Model.from_pretrained(ckpt_path, map_location=device, weights_only=True)
@@ -196,7 +196,7 @@ def run_inference(train_dir, protocol, pipeline_params, device_id):
                 yaml.dump(pipeline_params, f, default_flow_style=False)
 
             test_files = list(getattr(protocol, "test")())
-            print(f"找到{len(test_files)}个测试文件，开始处理...")
+            print(f"Found {len(test_files)} test files, starting processing...")
 
             metric.reset()
             error_log = os.path.join(save_dir, "errors.log")
@@ -209,12 +209,12 @@ def run_inference(train_dir, protocol, pipeline_params, device_id):
                     with open(os.path.join(rttm_dir, f"{file['uri']}.rttm"), "w") as rttm:
                         hypothesis.write_rttm(rttm)
                     metric(reference, hypothesis, uem=uem)
-                    print(f"[{idx}/{len(test_files)}] 处理完成: {file['uri']}")
+                    print(f"[{idx}/{len(test_files)}] Processing completed: {file['uri']}")
 
                 except Exception as e:
-                    print(f"[{idx}/{len(test_files)}] 处理失败: {file['uri']} (错误: {e})")
+                    print(f"[{idx}/{len(test_files)}] Processing failed: {file['uri']} (Error: {e})")
                     with open(error_log, "a") as f:
-                        f.write(f"文件 {file['uri']} 处理失败: {str(e)}\n")
+                        f.write(f"File {file['uri']} processing failed: {str(e)}\n")
                     continue
 
             report = metric.report(display=False)
@@ -240,18 +240,18 @@ def run_inference(train_dir, protocol, pipeline_params, device_id):
                         continue
                     break
                 else:
-                    raise KeyError("无法从 report 中提取 DER 值，请检查 report 结构")
+                    raise KeyError("Failed to extract DER value from report, please check report structure")
 
-            print(f"检查点 {ckpt_file} 评估完成，DER: {der:.2f}%")
-            print(f"详细报告保存至: {result_path}")
+            print(f"Checkpoint {ckpt_file} evaluation completed, DER: {der:.2f}%")
+            print(f"Detailed report saved to: {result_path}")
 
         except Exception as e:
-            print(f"处理检查点{ckpt_file}时发生错误: {e}，将跳过该检查点")
+            print(f"Error occurred while processing checkpoint {ckpt_file}: {e}, will skip this checkpoint")
             with open(os.path.join(test_dir, "global_errors.log"), "a") as f:
-                f.write(f"检查点 {ckpt_file} 处理失败: {str(e)}\n")
+                f.write(f"Checkpoint {ckpt_file} processing failed: {str(e)}\n")
             continue
 
-    print(f"\n所有检查点测试完成，结果汇总于: {test_dir}")
+    print(f"\nAll checkpoints tested, results summarized in: {test_dir}")
 
 
 def main():
