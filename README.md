@@ -60,8 +60,6 @@ git clone https://github.com/lz-hust/DSE-CBM.git
 cd DSE-CBM/
 pip install -r requirements.txt
 ```
-### 7. Pre-trained ckpt
-[Pretrained weights for our layer-wise feature aggregation](https://drive.google.com/drive/folders/1RkJymykdaMc0La39MTe5nyEWUHMFFiJO)
 
 ## License
 - The **code** in this repository is licensed under the [MIT license](https://github.com/lz-hust/DSE-CBM/blob/master/LICENSE).
